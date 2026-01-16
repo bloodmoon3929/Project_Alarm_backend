@@ -1,0 +1,17 @@
+spring:
+  application:
+    name: together
+  datasource:
+    # url: jdbc:h2:mem:togetherdb
+    url: jdbc:h2:file:./data/togetherdb
+    driver-class-name: org.h2.Driver
+    username: sa
+    password:
+  h2:
+    console:
+      enabled: true # 웹에서 DB 확인 가능
+  jpa:
+    hibernate:
+      # ddl-auto: create
+      ddl-auto: update  # create는 매번 테이블 삭제/재생성, update는 스키마 변경만 반영
+    show-sql: true
