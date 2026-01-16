@@ -32,14 +32,14 @@ Together는 여러 명의 사용자가 동시에 같은 알람을 구독하고, 
 ### 3. 미션 기능
 - 미션을 완료해야만 알람을 끌 수 있는 모드 지원
 
-### 4. P2P 통신 (WebRTC)
+### 4. 중앙서버 통신 (Firebase Realtime Database)
 
-#### 외부망 구축
-- **WebRTC DataChannel**: P2P 통신을 위한 WebRTC DataChannel 사용
-- **사전 연결**: 알람 5분 전 기기 간 seq, ack 신호를 통한 통신 통로 구축
-- **STUN 서버**: 외부망 연결을 위한 STUN 서버 활용
-- **데이터 교환**: 호스트를 중심으로 JSON 데이터 교환
-- **연결 관리**: 전원 기상 시 소켓 해제
+#### 서버 기반 구축
+- **Firebase Realtime Database**: 모든 클라이언트가 중앙서버(Firebase)에 연결
+- **실시간 동기화**: Firebase의 실시간 리스너를 통해 데이터 동기화
+- **서버 중심 데이터 교환**: Firebase를 중심으로 JSON 데이터 교환
+- **자동 연결 관리**: Firebase SDK가 연결 상태를 자동으로 관리
+- **오프라인 지원**: 로컬 캐싱을 통한 오프라인 데이터 접근
 
 ### 5. 오프라인 사용자 감지
 
@@ -502,47 +502,59 @@ service cloud.firestore {
 
 ---
 
-### 6. P2P 통신 (WebRTC)
+### 6. 중앙서버 통신 (Firebase Realtime Database)
 
 #### 입력
-- [ ] 호스트 사용자 ID를 입력 받는다
-  - 지역 변수 `hostUserId`로 입력받은 호스트 ID를 가지고 있다
+- [ ] 알람 ID를 입력 받는다
+  - 지역 변수 `alarmId`로 입력받은 알람 ID를 가지고 있다
   
-- [ ] 클라이언트 사용자 ID 목록을 입력 받는다
-  - 지역 변수 `clientUserIds`로 입력받은 클라이언트 ID 목록을 가지고 있다
+- [ ] 전송할 데이터를 입력 받는다
+  - 지역 변수 `data`로 입력받은 JSON 데이터를 가지고 있다
 
 #### 출력
-- [ ] P2P 연결 상태를 출력한다
+- [ ] 서버 연결 상태를 출력한다
   ```
-  P2P 연결이 구축되었습니다.
-  호스트: {hostUserId}
-  클라이언트: {clientCount}명
+  Firebase 서버에 연결되었습니다.
+  알람 ID: {alarmId}
   연결 상태: {connectionStatus}
+  ```
+  
+- [ ] 데이터 전송 성공 메시지를 출력한다
+  ```
+  데이터가 서버에 전송되었습니다.
+  알람 ID: {alarmId}
   ```
 
 #### 로직
-- [ ] 지역 변수로는 `hostUserId`, `clients`, `dataChannel`을 가지고 있다
-- [ ] 알람 5분 전 WebRTC DataChannel 연결을 시작한다
-- [ ] seq, ack 신호를 통한 통신 통로를 구축한다
-- [ ] STUN 서버를 통해 외부망 연결을 설정한다
-- [ ] 호스트를 중심으로 JSON 데이터를 교환한다
-- [ ] 전원 기상 시 소켓을 해제한다
+- [ ] 지역 변수로는 `alarmId`, `databaseRef`, `listener`를 가지고 있다
+- [ ] Firebase Realtime Database 참조를 생성한다
+- [ ] 알람 5분 전부터 실시간 리스너를 활성화한다
+- [ ] Firebase의 실시간 동기화를 통해 모든 클라이언트에 데이터를 전송한다
+- [ ] 중앙서버(Firebase)를 통해 JSON 데이터를 교환한다
+- [ ] Firebase SDK가 연결 상태를 자동으로 관리한다
+- [ ] 오프라인 상태에서는 로컬 캐시에 저장하고, 온라인 시 자동 동기화한다
 
-#### P2P 함수
-- [ ] 전달 받은 시간을 확인하여 5분 전에 연결을 시작한다
-- [ ] WebRTC PeerConnection을 생성한다
-- [ ] DataChannel을 통해 JSON 데이터를 주고받는다
-- [ ] 연결이 끊기면 재연결을 시도한다
+#### 중앙서버 통신 함수
+- [ ] 전달 받은 알람 ID를 통해 Firebase 경로를 생성한다
+- [ ] Firebase Realtime Database에 데이터를 저장한다
+- [ ] ValueEventListener를 통해 실시간 데이터 변경을 감지한다
+- [ ] 연결이 끊기면 Firebase SDK가 자동으로 재연결을 시도한다
+- [ ] 온라인/오프라인 상태를 감지하여 처리한다
 
 #### 예외 처리
-- [ ] STUN 서버 연결 실패 시
+- [ ] Firebase 연결 실패 시
   ```
-  [ERROR] P2P 연결에 실패했습니다. 다시 시도해 주십시오
+  [ERROR] Firebase 서버 연결에 실패했습니다. 다시 시도해 주십시오
   ```
   
-- [ ] 클라이언트 연결 타임아웃 시
+- [ ] 데이터 전송 타임아웃 시
   ```
-  [ERROR] 클라이언트 연결이 타임아웃되었습니다. 다시 시도해 주십시오
+  [ERROR] 데이터 전송이 타임아웃되었습니다. 다시 시도해 주십시오
+  ```
+  
+- [ ] 권한 오류 시
+  ```
+  [ERROR] Firebase 권한 오류가 발생했습니다. 다시 입력해 주십시오
   ```
 
 ---
@@ -564,12 +576,12 @@ service cloud.firestore {
 
 #### 로직
 - [ ] 지역 변수로는 `alarmId`, `members`, `statusCheckInterval`을 가지고 있다
-- [ ] 호스트가 주기적으로 클라이언트의 상태를 감지한다
-- [ ] 각 사용자의 `lastSeen` 시간을 확인한다
+- [ ] 중앙서버(Firebase)가 주기적으로 모든 클라이언트의 상태를 감지한다
+- [ ] Firebase Realtime Database의 각 사용자 노드에서 `lastSeen` 시간을 확인한다
 - [ ] 마지막 업데이트로부터 일정 시간(예: 1분)이 지나면 `not_conn`으로 표시한다
 - [ ] `awake`/`sleep`/`not_conn` 상태 중 하나를 반환한다
-- [ ] 모든 사용자의 상태를 Firebase에 업데이트한다
-- [ ] 모든 클라이언트에게 상태를 공유한다
+- [ ] 모든 사용자의 상태를 Firebase Realtime Database에 업데이트한다
+- [ ] Firebase의 실시간 리스너를 통해 모든 클라이언트에게 상태를 자동 공유한다
 
 #### 상태 감지 함수
 - [ ] 전달 받은 사용자 ID의 `lastSeen` 시간을 조회한다
